@@ -5092,27 +5092,38 @@ if(tab===3){
  $('#faceAttStop').addEventListener('click',()=>{stopFaceCamera();faceStatus('ক্যামেরা বন্ধ হয়েছে। Face Descriptor মেমরি থেকে মুছে ফেলা হয়েছে।');});
  $('#faceAttStart').addEventListener('click',async()=>{
    const start=$('#faceAttStart');let cameraStarted=false,scanAutoSaved=false;
-   start.disabled=true;$('#faceAttResult').innerHTML='';stopFaceCamera();
+   start.disabled=true;$('#faceAttResult').innerHTML='';
+   // Release QR camera stream before opening the selfie camera on Android Chrome.
+   try{if(typeof stopCamera==='function')stopCamera();}catch(_){}
+   stopFaceCamera();
    try{
      if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Camera API পাওয়া যাচ্ছে না। HTTPS ওয়েবসাইটে Google Chrome দিয়ে খুলুন।');
-     if(!cloudReady||!supabaseClient||!authUser)throw new Error('প্রথমে ERP-তে Supabase account দিয়ে Login করুন।');
-     const roster=getFaceRoster();
-     faceStatus('প্রথমে Android Camera চালু হচ্ছে… Browser Permission চাইলে Allow করুন।');
-     // Start the camera before downloading AI libraries/models so a slow CDN cannot prevent preview.
+     // Camera preview is started first. Login/class/photo prerequisites are checked only after preview is visible.
+     faceStatus('প্রথমে Android Front Camera চালু হচ্ছে… Browser Permission চাইলে Allow করুন।');
+     // Start the selfie camera; if facingMode constraints fail, retry with browser defaults.
      try{
-       faceStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480}},audio:false});
+       try{
+         faceStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480}},audio:false});
+       }catch(firstCamErr){
+         const firstName=firstCamErr&&firstCamErr.name;
+         if(firstName==='NotAllowedError'||firstName==='PermissionDeniedError')throw firstCamErr;
+         faceStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+       }
      }catch(camErr){
        const n=camErr&&camErr.name;
-       if(n==='NotAllowedError'||n==='PermissionDeniedError')throw new Error('Camera Permission বন্ধ আছে। Chrome → Site settings → Camera → Allow করুন, তারপর পেজ Reload করুন।');
-       if(n==='NotFoundError'||n==='DevicesNotFoundError')throw new Error('এই ডিভাইসে ব্যবহারযোগ্য Camera পাওয়া যায়নি। অন্য Camera App বন্ধ করে আবার চেষ্টা করুন।');
-       if(n==='NotReadableError'||n==='TrackStartError')throw new Error('Camera অন্য App ব্যবহার করছে। Camera/WhatsApp/Meet বন্ধ করে আবার চেষ্টা করুন।');
-       if(n==='OverconstrainedError')throw new Error('Camera-র নির্দিষ্ট সেটিং সমর্থিত নয়।');
-       throw new Error('Camera চালু হয়নি: '+(camErr.message||n||'Browser Camera Error'));
+       if(n==='NotAllowedError'||n==='PermissionDeniedError')throw new Error('Face Camera Permission পাওয়া যায়নি। Chrome → Site settings → Camera → Allow আছে কি না দেখুন। QR Camera বন্ধ করে পেজ Reload করে আবার চেষ্টা করুন।');
+       if(n==='NotFoundError'||n==='DevicesNotFoundError')throw new Error('Face Camera-এর জন্য ব্যবহারযোগ্য Camera পাওয়া যায়নি।');
+       if(n==='NotReadableError'||n==='TrackStartError')throw new Error('Camera অন্য App বা QR Scanner ব্যবহার করছে। QR Scan বন্ধ করুন, অন্য Camera App/Meet বন্ধ করে আবার চেষ্টা করুন।');
+       if(n==='OverconstrainedError')throw new Error('এই ফোনের Camera সেটিং সমর্থিত নয়।');
+       throw new Error('Face Camera চালু হয়নি: '+(camErr.message||n||'Browser Camera Error'));
      }
      const video=$('#faceAttVideo');video.srcObject=faceStream;$('#faceAttCameraWrap').hidden=false;
      await new Promise((resolve,reject)=>{if(video.readyState>=1){resolve();return;}const timer=setTimeout(()=>reject(new Error('Camera Preview আসতে দেরি হচ্ছে। আবার চেষ্টা করুন।')),10000);video.onloadedmetadata=()=>{clearTimeout(timer);resolve();};video.onerror=()=>{clearTimeout(timer);reject(new Error('Camera Preview চালু করা যায়নি।'));};});
      await video.play();cameraStarted=true;faceStopped=false;$('#faceAttStop').disabled=false;start.disabled=true;
-     faceStatus('✓ Camera চালু হয়েছে। এখন Face Recognition Library ও AI Model লোড হচ্ছে…');
+     faceStatus('✓ Face Camera Preview চালু হয়েছে। এখন Login ও নির্বাচিত Class পরীক্ষা হচ্ছে…');
+     if(!cloudReady||!supabaseClient||!authUser)throw new Error('Face Camera চালু হয়েছে, কিন্তু Attendance Save করতে আগে ERP-তে Supabase account দিয়ে Login করুন।');
+     const roster=getFaceRoster();
+     faceStatus('✓ Camera চালু। এখন Face Recognition Library ও AI Model লোড হচ্ছে…');
      const api=await loadFaceApi();await loadFaceModels(api);
      faceStatus('Student Photo থেকে অস্থায়ী Face Descriptor তৈরি হচ্ছে…');
      const r=await makeFaceRoster(roster,api,(i,n,ok,bad)=>faceStatus('Photo প্রস্তুতি '+i+'/'+n+' · Match-এর উপযোগী '+ok+' · সমস্যা '+bad));
