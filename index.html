@@ -5039,7 +5039,7 @@ if(tab===3){
  <div class="formgrid"><div class="field"><label>তারিখ</label><input type="date" id="qrAttDate" value="${today()}"></div><div class="field"><label>হাজিরার স্থান</label><select id="qrAttMode"><option value="gate">গেট Attendance</option><option value="classroom">Classroom Attendance</option></select></div><div class="field"><label>শ্রেণি (Classroom-এর জন্য নির্বাচন করুন)</label><select id="qrAttClass"><option value="">সব শ্রেণি</option>${classes.map(x=>`<option>${x}</option>`).join('')}</select></div><div class="field"><label>QR / Student ID</label><input id="qrAttCode" placeholder="QR স্ক্যান করুন অথবা ID লিখুন" autocomplete="off"></div></div>
  <div class="formactions"><button class="btn" id="qrAttStartCamera">📷 QR ক্যামেরা চালু করুন</button><button class="btn secondary" id="qrAttStopCamera" disabled>স্ক্যান বন্ধ</button><button class="btn secondary" id="qrAttFind">ID খুঁজুন</button><button class="btn secondary" id="faceAttOpen">🙂 Face Attendance (পরীক্ষামূলক)</button></div>
  <section class="panel" id="faceAttPanel" hidden style="margin-top:14px;border:1px solid #c7d2fe;background:#f8faff"><h3>🙂 Face Recognition Attendance</h3><p class="muted">শুধু নির্বাচিত শ্রেণির বিদ্যমান Student Photo দিয়ে এই ডিভাইসে অস্থায়ী Face Match হবে। Face Template/Descriptor Supabase, Storage বা Local Storage-এ রাখা হয় না। Face Match হলে পরপর ৩টি Frame-এ একই শিক্ষার্থী নির্ভরযোগ্যভাবে শনাক্ত হলে স্বয়ংক্রিয়ভাবে Attendance Save হবে। Face Match নিশ্চিত পরিচয় নয়; Liveness Detection নেই, তাই QR/Manual বিকল্প রাখুন।</p><div class="hint" style="text-align:left;background:#fff7ed;border:1px solid #fed7aa;padding:10px;border-radius:10px;margin:10px 0">🔒 Face Match সহায়ক শনাক্তকরণ মাত্র; এটি Liveness / Anti-spoofing পরীক্ষা নয়। ছবি বা ভিডিও দেখিয়ে প্রতারণা পুরোপুরি আটকাতে পারে না। স্কুলের প্রযোজ্য গোপনীয়তা নীতি মেনে ব্যবহার করুন; সন্দেহ হলে QR বা Manual Attendance নিন।</div><p class="muted" style="margin:12px 0">স্বয়ংক্রিয় Attendance চালু হলে পরপর ৩টি Frame-এ একই শিক্ষার্থী শনাক্ত হলেই Save হবে।</p><div class="formactions"><button class="btn secondary" id="faceAttCheckPhotos">Student Photo পরীক্ষা</button><button class="btn" id="faceAttStart">Face Camera চালু করুন</button><button class="btn secondary" id="faceAttStop" disabled>ক্যামেরা বন্ধ</button></div><div id="faceAttStatus" class="hint" aria-live="polite">প্রথমে তারিখ ও নির্দিষ্ট Class নির্বাচন করুন। HTTPS, Camera Permission এবং ইন্টারনেট প্রয়োজন।</div><div id="faceAttPhotoAudit"></div><div id="faceAttCameraWrap" hidden><video id="faceAttVideo" playsinline muted autoplay style="width:100%;max-width:520px;max-height:360px;background:#111;border-radius:14px;object-fit:cover"></video><p class="muted">ক্যামেরার সামনে একজন শিক্ষার্থীকে রাখুন। ভালো আলো, মুখ সোজা এবং পরিষ্কার ছবি প্রয়োজন।</p></div><div id="faceAttResult"></div></section>
- <div id="qrAttCameraWrap" hidden style="margin-top:12px"><video id="qrAttVideo" playsinline muted style="width:100%;max-width:520px;max-height:360px;background:#111;border-radius:14px;object-fit:cover"></video><p class="muted">QR Code-টি ক্যামেরার সামনে ধরুন। HTTPS ওয়েবসাইটে ক্যামেরা অনুমতি দিন।</p></div>
+ <div id="qrAttCameraWrap" hidden style="margin-top:12px"><video id="qrAttVideo" playsinline muted autoplay style="width:100%;max-width:520px;max-height:360px;background:#111;border-radius:14px;object-fit:cover"></video><p class="muted">QR Code-টি ক্যামেরার সামনে ধরুন। HTTPS ওয়েবসাইটে ক্যামেরা অনুমতি দিন।</p></div>
  <div id="qrAttResult" style="margin-top:14px"></div></section>
  <div class="hint">Gate ও Classroom—দুই জায়গাতেই QR ব্যবহার করুন। একই শিক্ষার্থীর একই তারিখে একটি দৈনিক Attendance রেকর্ড রাখা হয়; দ্বিতীয় Scan-এ Duplicate তৈরি হবে না। Classroom Scan-এর আগে শ্রেণি নির্বাচন করুন। Camera Scan-এর জন্য HTTPS ও Browser QR support প্রয়োজন; না হলে Student ID লিখে Check-in করুন।</div>`;
  let qrStream=null,qrDetector=null,qrFrame=0,qrBusy=false;
@@ -5090,20 +5090,112 @@ if(tab===3){
  $('#faceAttOpen').addEventListener('click',()=>{facePanel.hidden=!facePanel.hidden;if(!facePanel.hidden)facePanel.scrollIntoView({behavior:'smooth',block:'nearest'});});
  $('#faceAttCheckPhotos').addEventListener('click',auditFacePhotos);
  $('#faceAttStop').addEventListener('click',()=>{stopFaceCamera();faceStatus('ক্যামেরা বন্ধ হয়েছে। Face Descriptor মেমরি থেকে মুছে ফেলা হয়েছে।');});
- $('#faceAttStart').addEventListener('click',async()=>{const start=$('#faceAttStart');start.disabled=true;$('#faceAttResult').innerHTML='';autoSaveStarted=false;stopFaceCamera();try{if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Camera API-এর জন্য HTTPS ওয়েবসাইটে Chrome দিয়ে খুলুন; content:// ফাইল থেকে Camera চলবে না।');if(!cloudReady||!supabaseClient||!authUser)throw new Error('প্রথমে ERP-তে Supabase account দিয়ে Login করুন।');const roster=getFaceRoster();faceStatus('Face Library ও AI Model লোড হচ্ছে… প্রথমবার সময় লাগতে পারে।');const api=await loadFaceApi();await loadFaceModels(api);faceStatus('Student Photo থেকে অস্থায়ী Face Descriptor তৈরি হচ্ছে…');const r=await makeFaceRoster(roster,api,(i,n,ok,bad)=>faceStatus('Photo প্রস্তুতি '+i+'/'+n+' · Match-এর উপযোগী '+ok+' · সমস্যা '+bad));faceKnown=r.known;if(!faceKnown.length)throw new Error('কোনও ব্যবহারযোগ্য Student Photo পাওয়া যায়নি। Student Register-এ সামনে থেকে তোলা পরিষ্কার ছবি দিন এবং Photo পরীক্ষা করুন।');if(faceKnown.length<roster.length)toast(roster.length+' জনের মধ্যে '+faceKnown.length+' জন Face Match-এর উপযোগী। বাকিদের QR/Manual ব্যবহার করুন।');faceStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480}},audio:false});const video=$('#faceAttVideo');video.srcObject=faceStream;$('#faceAttCameraWrap').hidden=false;await video.play();$('#faceAttStop').disabled=false;faceStopped=false;start.disabled=true;faceStatus('ক্যামেরার সামনে একজন শিক্ষার্থীকে রাখুন। একাধিক মুখ থাকলে Match হবে না।');let lastRun=0,stableStudentKey='',stableCount=0,autoSaveStarted=false;const scan=async()=>{if(faceStopped||!faceStream||autoSaveStarted)return;if(!faceBusy&&video.readyState>=2&&Date.now()-lastRun>450){faceBusy=true;lastRun=Date.now();try{const liveFaces=await api.detectAllFaces(video,new api.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.60})).withFaceLandmarks().withFaceDescriptors();if(liveFaces.length>1){stableStudentKey='';stableCount=0;faceStatus('একাধিক মুখ দেখা যাচ্ছে। ফ্রেমে একজন শিক্ষার্থী রাখুন।');}else if(liveFaces.length===1){const ranked=faceKnown.map(k=>({student:k.student,distance:api.euclideanDistance(liveFaces[0].descriptor,k.descriptor)})).sort((a,b)=>a.distance-b.distance);const best=ranked[0],next=ranked[1],studentKey=best?String(best.student._id||best.student.admissionNo||best.student.studentId):'';if(best&&best.distance<.40&&(!next||next.distance-best.distance>.10)){if(stableStudentKey===studentKey)stableCount++;else{stableStudentKey=studentKey;stableCount=1;}faceStatus('মুখ শনাক্ত হয়েছে: '+(best.student.studentName||'শিক্ষার্থী')+' · স্থিতিশীল যাচাই '+stableCount+'/3 · মিল নিশ্চিত হলে স্বয়ংক্রিয়ভাবে হাজিরা সংরক্ষণ হবে।');if(stableCount>=3&&!autoSaveStarted){autoSaveStarted=true;const st=best.student;stopFaceCamera();$('#faceAttResult').innerHTML=`<section class="panel"><h3>✓ Face Match শনাক্ত</h3><p><b>${esc(st.studentName||'—')}</b></p><p>ভর্তি নম্বর: ${esc(st.admissionNo||'—')} · শ্রেণি: ${esc(st.className||'—')} · Roll: ${esc(st.rollNo||st.roll||'—')}</p><p class="muted">Match distance: ${best.distance.toFixed(3)} · পরপর ৩টি Frame-এ একই Match পাওয়া গেছে। স্বয়ংক্রিয়ভাবে Supabase-এ হাজিরা সংরক্ষণ করা হচ্ছে…</p><p id="faceAttSaveStatus" class="muted">সংরক্ষণ হচ্ছে…</p></section>`;try{await saveFaceAttendance(st);$('#faceAttSaveStatus').textContent='✓ Face Attendance স্বয়ংক্রিয়ভাবে Supabase-এ সংরক্ষিত হয়েছে।';faceStatus('হাজিরা সংরক্ষিত। পরবর্তী শিক্ষার্থীর জন্য Face Camera আবার চালু করুন।');}catch(e){$('#faceAttSaveStatus').textContent='স্বয়ংক্রিয় সংরক্ষণ হয়নি: '+(e.message||e)+'। QR বা Manual Attendance ব্যবহার করুন।';faceStatus('Attendance Save ব্যর্থ হয়েছে।');autoSaveStarted=false;}return;}}else{stableStudentKey='';stableCount=0;faceStatus('মুখ পাওয়া গেছে, কিন্তু নির্ভরযোগ্য Match হয়নি। আলো/অবস্থান ঠিক করুন অথবা QR ব্যবহার করুন।');}}else{stableStudentKey='';stableCount=0;faceStatus('ক্যামেরার সামনে একজন শিক্ষার্থীকে স্থিরভাবে রাখুন।');}}catch(e){faceStatus('Face Scan সমস্যা: '+(e.message||e));}faceBusy=false;}if(!faceStopped&&!autoSaveStarted)faceLoop=requestAnimationFrame(scan);};scan();}catch(err){stopFaceCamera();faceStatus(err.message||'Face Recognition চালু করা যায়নি।');toast(err.message||'Face Recognition চালু করা যায়নি।');}});
+ $('#faceAttStart').addEventListener('click',async()=>{
+   const start=$('#faceAttStart');let cameraStarted=false,scanAutoSaved=false;
+   start.disabled=true;$('#faceAttResult').innerHTML='';stopFaceCamera();
+   try{
+     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Camera API পাওয়া যাচ্ছে না। HTTPS ওয়েবসাইটে Google Chrome দিয়ে খুলুন।');
+     if(!cloudReady||!supabaseClient||!authUser)throw new Error('প্রথমে ERP-তে Supabase account দিয়ে Login করুন।');
+     const roster=getFaceRoster();
+     faceStatus('প্রথমে Android Camera চালু হচ্ছে… Browser Permission চাইলে Allow করুন।');
+     // Start the camera before downloading AI libraries/models so a slow CDN cannot prevent preview.
+     try{
+       faceStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480}},audio:false});
+     }catch(camErr){
+       const n=camErr&&camErr.name;
+       if(n==='NotAllowedError'||n==='PermissionDeniedError')throw new Error('Camera Permission বন্ধ আছে। Chrome → Site settings → Camera → Allow করুন, তারপর পেজ Reload করুন।');
+       if(n==='NotFoundError'||n==='DevicesNotFoundError')throw new Error('এই ডিভাইসে ব্যবহারযোগ্য Camera পাওয়া যায়নি। অন্য Camera App বন্ধ করে আবার চেষ্টা করুন।');
+       if(n==='NotReadableError'||n==='TrackStartError')throw new Error('Camera অন্য App ব্যবহার করছে। Camera/WhatsApp/Meet বন্ধ করে আবার চেষ্টা করুন।');
+       if(n==='OverconstrainedError')throw new Error('Camera-র নির্দিষ্ট সেটিং সমর্থিত নয়।');
+       throw new Error('Camera চালু হয়নি: '+(camErr.message||n||'Browser Camera Error'));
+     }
+     const video=$('#faceAttVideo');video.srcObject=faceStream;$('#faceAttCameraWrap').hidden=false;
+     await new Promise((resolve,reject)=>{if(video.readyState>=1){resolve();return;}const timer=setTimeout(()=>reject(new Error('Camera Preview আসতে দেরি হচ্ছে। আবার চেষ্টা করুন।')),10000);video.onloadedmetadata=()=>{clearTimeout(timer);resolve();};video.onerror=()=>{clearTimeout(timer);reject(new Error('Camera Preview চালু করা যায়নি।'));};});
+     await video.play();cameraStarted=true;faceStopped=false;$('#faceAttStop').disabled=false;start.disabled=true;
+     faceStatus('✓ Camera চালু হয়েছে। এখন Face Recognition Library ও AI Model লোড হচ্ছে…');
+     const api=await loadFaceApi();await loadFaceModels(api);
+     faceStatus('Student Photo থেকে অস্থায়ী Face Descriptor তৈরি হচ্ছে…');
+     const r=await makeFaceRoster(roster,api,(i,n,ok,bad)=>faceStatus('Photo প্রস্তুতি '+i+'/'+n+' · Match-এর উপযোগী '+ok+' · সমস্যা '+bad));
+     faceKnown=r.known;
+     if(!faceKnown.length)throw new Error('কোনও ব্যবহারযোগ্য Student Photo পাওয়া যায়নি। Student Register-এ পরিষ্কার সামনের ছবি দিন; Storage Photo Access/CORS পরীক্ষা করুন।');
+     if(faceKnown.length<roster.length)toast(roster.length+' জনের মধ্যে '+faceKnown.length+' জন Face Match-এর উপযোগী। বাকিদের QR/Manual ব্যবহার করুন।');
+     faceStatus('Face Camera প্রস্তুত। ক্যামেরার সামনে একজন শিক্ষার্থীকে রাখুন।');
+     let lastRun=0,stableStudentKey='',stableCount=0;
+     const scan=async()=>{
+       if(faceStopped||!faceStream||scanAutoSaved)return;
+       if(!faceBusy&&video.readyState>=2&&Date.now()-lastRun>450){
+         faceBusy=true;lastRun=Date.now();
+         try{
+           const liveFaces=await api.detectAllFaces(video,new api.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.60})).withFaceLandmarks().withFaceDescriptors();
+           if(liveFaces.length>1){stableStudentKey='';stableCount=0;faceStatus('একাধিক মুখ দেখা যাচ্ছে। ফ্রেমে একজন শিক্ষার্থী রাখুন।');}
+           else if(liveFaces.length===1){
+             const ranked=faceKnown.map(k=>({student:k.student,distance:api.euclideanDistance(liveFaces[0].descriptor,k.descriptor)})).sort((a,b)=>a.distance-b.distance);
+             const best=ranked[0],next=ranked[1],studentKey=best?String(best.student._id||best.student.admissionNo||best.student.studentId):'';
+             if(best&&best.distance<.40&&(!next||next.distance-best.distance>.10)){
+               if(stableStudentKey===studentKey)stableCount++;else{stableStudentKey=studentKey;stableCount=1;}
+               faceStatus('মুখ শনাক্ত হয়েছে: '+(best.student.studentName||'শিক্ষার্থী')+' · যাচাই '+stableCount+'/3 · মিল হলে স্বয়ংক্রিয় Save হবে।');
+               if(stableCount>=3&&!scanAutoSaved){
+                 scanAutoSaved=true;const st=best.student;stopFaceCamera();
+                 $('#faceAttResult').innerHTML=`<section class="panel"><h3>✓ Face Match শনাক্ত</h3><p><b>${esc(st.studentName||'—')}</b></p><p>ভর্তি নম্বর: ${esc(st.admissionNo||'—')} · শ্রেণি: ${esc(st.className||'—')} · Roll: ${esc(st.rollNo||st.roll||'—')}</p><p class="muted">পরপর ৩টি Frame-এ একই Match পাওয়া গেছে। Supabase-এ Attendance সংরক্ষণ হচ্ছে…</p><p id="faceAttSaveStatus" class="muted">সংরক্ষণ হচ্ছে…</p></section>`;
+                 try{await saveFaceAttendance(st);$('#faceAttSaveStatus').textContent='✓ Face Attendance Supabase-এ স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়েছে।';faceStatus('হাজিরা সংরক্ষিত। পরবর্তী শিক্ষার্থীর জন্য Face Camera আবার চালু করুন।');}
+                 catch(e){$('#faceAttSaveStatus').textContent='সংরক্ষণ হয়নি: '+(e.message||e)+'। QR বা Manual Attendance ব্যবহার করুন।';faceStatus('Attendance Save ব্যর্থ হয়েছে।');}
+                 return;
+               }
+             }else{stableStudentKey='';stableCount=0;faceStatus('মুখ পাওয়া গেছে, কিন্তু নির্ভরযোগ্য Match হয়নি। আলো/অবস্থান ঠিক করুন অথবা QR ব্যবহার করুন।');}
+           }else{stableStudentKey='';stableCount=0;faceStatus('ক্যামেরার সামনে একজন শিক্ষার্থীকে স্থিরভাবে রাখুন।');}
+         }catch(e){faceStatus('Face Scan সমস্যা: '+(e.message||e));}
+         faceBusy=false;
+       }
+       if(!faceStopped&&!scanAutoSaved)faceLoop=requestAnimationFrame(scan);
+     };
+     scan();
+   }catch(err){
+     if(!cameraStarted)stopFaceCamera();
+     else {faceStopped=true;if(faceLoop)cancelAnimationFrame(faceLoop);faceLoop=0;$('#faceAttStop').disabled=false;}
+     start.disabled=!!cameraStarted;
+     faceStatus(err.message||'Face Recognition চালু করা যায়নি।');toast(err.message||'Face Recognition চালু করা যায়নি।');
+   }
+ });
  $('#qrAttFind').addEventListener('click',()=>showStudent($('#qrAttCode').value));
  $('#qrAttCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();showStudent($('#qrAttCode').value);}});
+ const loadQrDecoder=()=>new Promise((resolve,reject)=>{
+   if(typeof window.jsQR==='function'){resolve(window.jsQR);return;}
+   const existing=document.querySelector('script[data-shubhadisha-jsqr]');
+   if(existing){existing.addEventListener('load',()=>typeof window.jsQR==='function'?resolve(window.jsQR):reject(new Error('QR Decoder লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।')),{once:true});existing.addEventListener('error',()=>reject(new Error('QR Decoder CDN লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।')),{once:true});return;}
+   const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';script.async=true;script.dataset.shubhadishaJsqr='1';
+   script.onload=()=>typeof window.jsQR==='function'?resolve(window.jsQR):reject(new Error('QR Decoder পাওয়া যায়নি।'));
+   script.onerror=()=>reject(new Error('QR Decoder ডাউনলোড হয়নি। ইন্টারনেট চালু করে আবার চেষ্টা করুন।'));
+   document.head.appendChild(script);
+ });
  $('#qrAttStartCamera').addEventListener('click',async()=>{
+   const start=$('#qrAttStartCamera'),video=$('#qrAttVideo');
    try{
-     if(!navigator.mediaDevices?.getUserMedia)throw new Error('এই Browser-এ Camera API নেই। HTTPS ওয়েবসাইটে খুলুন অথবা ID লিখে ব্যবহার করুন।');
-     if(!('BarcodeDetector' in window))throw new Error('এই Browser-এ QR Camera Scanner সমর্থিত নয়। ID লিখে বা USB/Bluetooth Scanner দিয়ে ব্যবহার করুন।');
-     qrDetector=new BarcodeDetector({formats:['qr_code']});
-     qrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-     $('#qrAttCameraWrap').hidden=false;$('#qrAttVideo').srcObject=qrStream;await $('#qrAttVideo').play();
-     $('#qrAttStartCamera').disabled=true;$('#qrAttStopCamera').disabled=false;
-     const scan=async()=>{if(!qrStream)return;if(!qrBusy&&$('#qrAttVideo').readyState>=2){qrBusy=true;try{const codes=await qrDetector.detect($('#qrAttVideo'));if(codes?.length){$('#qrAttCode').value=codes[0].rawValue;stopCamera();await showStudent(codes[0].rawValue);qrBusy=false;return;}}catch(e){}qrBusy=false;}qrFrame=requestAnimationFrame(scan);};
+     if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera API পাওয়া যাচ্ছে না। GitHub Pages-এর HTTPS লিংক Chrome-এ খুলুন; content:// ফাইল থেকে Camera চলবে না।');
+     start.disabled=true;start.textContent='ক্যামেরা চালু হচ্ছে…';
+     try{qrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});}
+     catch(firstError){qrStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});}
+     $('#qrAttCameraWrap').hidden=false;video.setAttribute('playsinline','');video.muted=true;video.autoplay=true;video.srcObject=qrStream;
+     await new Promise((resolve,reject)=>{if(video.readyState>=1){resolve();return;}video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('ক্যামেরার ভিডিও পাওয়া যায়নি।'));});
+     await video.play();
+     $('#qrAttStopCamera').disabled=false;start.textContent='📷 QR ক্যামেরা চালু আছে';
+     const jsQR=await loadQrDecoder();
+     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+     if(!ctx)throw new Error('QR Scanner Canvas চালু করা যায়নি।');
+     const scan=()=>{
+       if(!qrStream)return;
+       if(!qrBusy&&video.readyState>=2&&video.videoWidth>0){
+         qrBusy=true;
+         try{
+           const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;ctx.drawImage(video,0,0,w,h);
+           const frame=ctx.getImageData(0,0,w,h),code=jsQR(frame.data,w,h,{inversionAttempts:'attemptBoth'});
+           if(code&&code.data){$('#qrAttCode').value=code.data;stopCamera();showStudent(code.data);qrBusy=false;return;}
+         }catch(scanError){console.warn('QR scan frame error',scanError);}
+         qrBusy=false;
+       }
+       qrFrame=requestAnimationFrame(scan);
+     };
      scan();
-   }catch(err){stopCamera();toast(err.message||'ক্যামেরা চালু করা যায়নি');}
+   }catch(err){stopCamera();start.textContent='📷 QR ক্যামেরা চালু করুন';toast(err.message||'ক্যামেরা চালু করা যায়নি। Chrome Camera Permission পরীক্ষা করুন।');}
  });
  $('#qrAttStopCamera').addEventListener('click',stopCamera);
  $('#qrAttCode').focus();return;
